@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<title>Porter &amp; Pail Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#EAEFEC;--surface:#fff;--surface-2:#F4F7F5;--ink:#1C2733;--muted:#5A6772;--line:#D3DCD7;
+  --drv:#1F6FB2;--hk:#2B8A5E;--hk-soft:#DDF1E6;--warn:#B97C0C;--warn-soft:#FBF0D9;--bad:#B5383E;--bad-soft:#F8E1E2;
+  --display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--body:'Atkinson Hyperlegible',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#131A20;--surface:#1B242C;--surface-2:#212C35;--ink:#E4EBEF;--muted:#96A4AE;--line:#2E3B45;
+  --drv:#5CA3E2;--hk:#52C08D;--hk-soft:#1A3A2C;--warn:#E3AD45;--warn-soft:#3A3020;--bad:#E1686D;--bad-soft:#40242A;
+}}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--drv);outline-offset:2px;border-radius:6px}
+h1,h2{font-family:var(--display);margin:0;letter-spacing:-.01em}
+[hidden]{display:none!important}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 20px;max-width:1200px;margin:0 auto}
+.top h1{font-size:20px;font-weight:800;margin-right:auto}
+main{max-width:1200px;margin:0 auto;padding:0 20px 48px;display:grid;gap:16px}
+#board{display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h2{font-size:17px;font-weight:800}
+.h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.h h2{margin-right:auto}
+.narrow{max-width:420px;margin:24px auto;width:100%}
+.muted{color:var(--muted)}.small{font-size:13px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);display:inline-block}
+.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.stat b{display:block;font-family:var(--display);font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.stat.flag b{color:var(--warn)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+#map{height:340px;border-radius:10px;border:1px solid var(--line);z-index:0}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list .m{flex:1;min-width:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:680px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:13px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.num{text-align:right}
+tfoot td{font-weight:700;border-bottom:0}
+.chip{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px}
+.chip.ok{background:var(--hk-soft);color:var(--hk)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.plain{background:var(--surface-2);color:var(--muted)}
+.banner{background:var(--warn-soft);border:1px solid var(--warn);border-radius:12px;padding:10px 14px}
+.add{display:grid;grid-template-columns:1fr 1.2fr 1fr 2fr auto;gap:10px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+label{display:block;font-size:13px;font-weight:700}
+input,select{width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+a{color:var(--drv)}
+@media (max-width:900px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2,.add{grid-template-columns:1fr}}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.top,main{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true"><circle cx="14" cy="18" r="11" fill="var(--drv)"/><circle cx="22" cy="18" r="11" fill="var(--hk)" opacity=".85"/></svg>
+  <h1>Porter &amp; Pail Manager</h1>
+  <span class="muted small" id="stamp"></span>
+  <button class="btn" data-act="refresh" id="refreshBtn" hidden>Refresh</button>
+  <button class="btn" data-act="signout" id="outBtn" hidden>Sign out</button>
+</header>
+<main>
+  <section class="card narrow" id="login" hidden>
+    <h2 style="font-size:20px;margin-bottom:6px">Manager sign-in</h2>
+    <p class="muted" style="margin:0 0 12px">Enter the manager key from the Settings tab of your Google Sheet.</p>
+    <form id="loginForm">
+      <label for="key">Manager key<input id="key" type="password" autocomplete="current-password"></label>
+      <p class="small" id="loginMsg" style="color:var(--bad);margin:10px 0 0" hidden></p>
+      <button class="btn primary" style="margin-top:14px;width:100%;padding:11px">Sign in</button>
+    </form>
+  </section>
+
+  <div id="board" hidden>
+    <div class="banner" id="notice" hidden></div>
+    <div class="stats" id="stats"></div>
+    <div class="grid2">
+      <section class="card"><div class="h"><h2>Map</h2><span class="muted small" id="mapNote"></span></div><div id="map"></div></section>
+      <section class="card"><div class="h"><h2>Sharing live location</h2></div><ul class="list" id="locs"></ul></section>
+    </div>
+    <section class="card">
+      <div class="h"><h2>Today's jobs</h2><span class="muted small" id="jobsNote"></span></div>
+      <div class="scroll"><table><thead><tr><th>Job</th><th>Worker</th><th>Address</th><th>Status</th></tr></thead><tbody id="jobs"></tbody></table></div>
+      <form class="add" id="addJob">
+        <label>Worker<select id="jWorker" required></select></label>
+        <label>Job title<input id="jTitle" required maxlength="80" placeholder="Weekly tidy"></label>
+        <label>Client<input id="jClient" maxlength="80" placeholder="Lin family"></label>
+        <label>Address<input id="jAddress" required maxlength="200" placeholder="No. 7, Section 5, Xinyi Road, Taipei"></label>
+        <button class="btn primary" id="jBtn" style="padding:9px 14px">Add job for today</button>
+      </form>
+      <p class="small" id="addMsg" style="margin:8px 0 0" hidden></p>
+    </section>
+    <section class="card">
+      <div class="h"><h2>GPS check-ins today</h2><span class="muted small" id="ciNote"></span></div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Worker</th><th>Job</th><th>Event</th><th>Result</th><th class="num">From site</th><th class="num">GPS accuracy</th><th></th></tr></thead><tbody id="cis"></tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="h"><h2>Timesheets</h2>
+        <button class="pill" data-act="ts" data-f="pending" aria-pressed="true">Needs approval</button>
+        <button class="pill" data-act="ts" data-f="all" aria-pressed="false">All</button></div>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Worker</th><th>Job</th><th>Start to end</th><th class="num">Hours</th><th class="num">Pay (NT$)</th><th>Check</th><th></th></tr></thead>
+        <tbody id="ts"></tbody><tfoot><tr><td colspan="4">Total shown</td><td class="num" id="tsH"></td><td class="num" id="tsP"></td><td colspan="2"></td></tr></tfoot></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }, set(k,v){ try { v ? localStorage.setItem(k,v) : localStorage.removeItem(k); } catch(e){} } };
+const ROLE_COLOR = {Driver:'#1F6FB2', Housekeeper:'#2B8A5E'};
+const resCls = r => r==='At site' ? 'ok' : r==='Away from site' ? 'bad' : 'warn';
+const fmtDist = m => m==null ? '–' : m<1000 ? `${Math.round(m)} m` : `${(m/1000).toFixed(1)} km`;
+const clock = d => d ? new Date(d).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '–';
+const mapLink = (lat,lng) => `https://www.google.com/maps?q=${lat},${lng}`;
+const sum = (a,k) => a.reduce((s,x) => s + (x[k] || 0), 0);
+
+let key = store.get('ppm-key'), data = null, tsFilter = 'pending', map = null, layer = null, fitted = false, lastOk = null, loading = false;
+
+async function api(action, body = {}){
+  let res;
+  try { res = await fetch(CONFIG.API_URL, {method:'POST', body: JSON.stringify(Object.assign({action, key}, body))}); }   // text/plain: no CORS preflight
+  catch(e){ throw new Error('No connection.'); }
+  let json; try { json = await res.json(); } catch(e){ throw new Error('The server sent an unexpected reply. Check the web app URL in config.js.'); }
+  if (!json.ok) throw new Error(/PIN/.test(json.error||'') ? 'Your Google Sheet is still running the first version of the script. Paste the new Code.gs, then use Deploy > Manage deployments > Edit > New version.' : (json.error || 'Request failed.'));
+  return json;
+}
+function show(state, msg){
+  $('#login').hidden = state!=='login'; $('#board').hidden = state!=='board';
+  $('#refreshBtn').hidden = $('#outBtn').hidden = state!=='board';
+  const m = $('#loginMsg'); m.hidden = !msg; m.textContent = msg || '';
+  if (state==='login') $('#stamp').textContent = '';
+}
+function notice(text){ const n = $('#notice'); n.hidden = !text; n.textContent = text || ''; }
+
+async function refresh(){
+  if (loading || !key) return; loading = true; $('#refreshBtn').disabled = true;
+  try {
+    data = await api('manager'); lastOk = new Date(); store.set('ppm-key', key);
+    show('board'); notice(''); render();
+  } catch(e){
+    if (/key is wrong|Too many|first version/.test(e.message)){ key = ''; data = null; store.set('ppm-key',''); show('login', e.message); }
+    else if (!data) show('login', `${e.message} Enter the key to try again.`);   // a saved key is kept for the next visit
+    else notice(`Couldn't refresh: ${e.message} Showing what was loaded at ${clock(lastOk)}.`);
+  }
+  loading = false; $('#refreshBtn').disabled = false;
+}
+
+function render(){
+  const W = Object.fromEntries(data.workers.map(w => [w.id, w]));
+  const name = id => (W[id] && W[id].name) || id;
+  $('#stamp').textContent = `Updated ${clock(lastOk)}`;
+
+  const n = s => data.jobs.filter(j => j.status===s).length;
+  const review = data.checkins.filter(c => c.result!=='At site').length;
+  const tsToday = data.timesheet.filter(t => t.date===data.today);
+  $('#stats').innerHTML = [
+    [n('Working'),'Working now'], [n('Assigned'),'Not started'], [n('Done'),'Done today'],
+    [review,'Check-ins to review', review>0], [+sum(tsToday,'hours').toFixed(2),'Hours today'], ['NT$ '+sum(tsToday,'pay').toLocaleString(),'Pay today']
+  ].map(([v,l,flag]) => `<div class="stat ${flag?'flag':''}"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  $('#jobsNote').textContent = `${data.jobs.length} job${data.jobs.length===1?'':'s'}`;
+  $('#jobs').innerHTML = data.jobs.length ? data.jobs.map(j => {
+    const st = j.status==='Done' ? 'plain' : j.status==='Working' ? 'ok' : 'warn';
+    const link = j.lat!=null ? mapLink(j.lat,j.lng) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address||'')}`;
+    return `<tr><td><b>${esc(j.title)}</b>${j.client?`<div class="muted small">${esc(j.client)}</div>`:''}</td><td>${esc(name(j.workerId))}</td>
+      <td><a href="${link}" target="_blank" rel="noopener">${esc(j.address)}</a>${j.lat==null?' <span class="chip warn">Not found on map</span>':''}</td>
+      <td><span class="chip ${st}">${esc(j.status)}</span></td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="muted">No jobs for today yet. Add one below, or type it into the Jobs tab of the Sheet.</td></tr>';
+
+  const sel = $('#jWorker'), keep = sel.value, active = data.workers.filter(w => w.active);
+  sel.innerHTML = '<option value="">Choose</option>' + active.map(w => `<option value="${esc(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join('');
+  sel.value = keep;
+
+  const cis = data.checkins.slice().sort((a,b) => String(b.time).localeCompare(String(a.time)));
+  $('#ciNote').textContent = `${cis.length} today, ${review} to review`;
+  $('#cis').innerHTML = cis.length ? cis.map(c => `<tr><td>${clock(c.time)}${c.late?' <span class="chip plain">Sent late</span>':''}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.job)}</td><td>${esc(c.event)}</td>
+    <td><span class="chip ${resCls(c.result)}">${esc(c.result)}</span></td><td class="num">${fmtDist(c.distance)}</td><td class="num">${c.accuracy!=null?'±'+fmtDist(c.accuracy):'–'}</td>
+    <td>${c.lat!=null?`<a class="btn" href="${mapLink(c.lat,c.lng)}" target="_blank" rel="noopener">Open map</a>`:''}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="muted">No check-ins yet today. They appear here when a worker taps Arrived or Finished.</td></tr>';
+
+  $('#locs').innerHTML = data.locations.length ? data.locations.map(l => {
+    const ago = Math.round((Date.now() - new Date(l.updated)) / 60000), stale = ago > 5, role = (W[l.workerId]||{}).role;
+    return `<li><span class="dot" style="background:${stale?'var(--warn)':(ROLE_COLOR[role]||'var(--ink)')}"></span><div class="m"><b>${esc(l.name)}</b>
+      <div class="muted small">${stale?`No update for ${ago} min`:ago<1?'Updated just now':`Updated ${ago} min ago`}, accurate to ±${fmtDist(l.accuracy)}</div></div>
+      <a class="btn" href="${mapLink(l.lat,l.lng)}" target="_blank" rel="noopener">Open map</a></li>`;
+  }).join('') : '<li class="muted">Nobody is sharing right now. Workers turn it on in their app during a shift.</li>';
+
+  const rows = data.timesheet.filter(t => tsFilter==='all' || !t.approved).reverse();
+  $('#ts').innerHTML = rows.length ? rows.map(t => `<tr><td>${esc(t.date)}</td><td><b>${esc(t.name)}</b></td><td>${esc(t.job)}</td><td>${clock(t.start)} to ${clock(t.end)}</td>
+    <td class="num">${t.hours ?? '–'}</td><td class="num">${t.pay!=null ? t.pay.toLocaleString() : '–'}</td>
+    <td><span class="chip ${t.check==='OK'?'ok':'warn'}">${esc(t.check)}</span></td>
+    <td>${t.approved ? `<span class="chip ok">Approved</span> <button class="btn" data-act="approve" data-row="${t.row}" data-v="0">Undo</button>` : `<button class="btn primary" data-act="approve" data-row="${t.row}" data-v="1">Approve</button>`}</td></tr>`).join('')
+    : `<tr><td colspan="8" class="muted">${tsFilter==='pending' ? 'Nothing is waiting for approval.' : 'No timesheet rows yet. One is added each time a worker taps Finished.'}</td></tr>`;
+  $('#tsH').textContent = +sum(rows,'hours').toFixed(2); $('#tsP').textContent = sum(rows,'pay').toLocaleString();
+  drawMap(W);
+}
+
+function drawMap(W){
+  const el = $('#map');
+  if (!window.L){ el.hidden = true; $('#mapNote').textContent = 'The map couldn\'t load here. Use the Open map buttons instead.'; return; }
+  if (!map){
+    map = L.map(el, {scrollWheelZoom:false}).setView([25.04, 121.55], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  map.invalidateSize(); layer.clearLayers();
+  const pts = [], live = new Set(data.locations.map(l => l.workerId));
+  data.jobs.forEach(j => { if (j.lat==null) return; pts.push([j.lat,j.lng]);
+    L.circleMarker([j.lat,j.lng], {radius:7, weight:3, color:j.status==='Done'?'#8A959C':'#B97C0C', fillColor:'#fff', fillOpacity:1})
+      .bindPopup(`<b>${esc(j.title)}</b><br>${esc((W[j.workerId]||{}).name || j.workerId)}, ${esc(j.status)}`).addTo(layer); });
+  const dot = (lat, lng, id, label, text, faded) => { pts.push([lat,lng]);
+    L.circleMarker([lat,lng], {radius:9, weight:2, color:'#fff', fillColor:ROLE_COLOR[(W[id]||{}).role] || '#1C2733', fillOpacity:faded?.55:1})
+      .bindTooltip(esc(label), {permanent:true, direction:'top', offset:[0,-8]}).bindPopup(text).addTo(layer); };
+  data.locations.forEach(l => { if (l.lat!=null) dot(l.lat, l.lng, l.workerId, l.name, `<b>${esc(l.name)}</b><br>Live, updated ${clock(l.updated)}`); });
+  const lastCi = {};
+  data.checkins.forEach(c => { if (c.lat!=null && !live.has(c.workerId) && (!lastCi[c.workerId] || c.time > lastCi[c.workerId].time)) lastCi[c.workerId] = c; });
+  Object.values(lastCi).forEach(c => dot(c.lat, c.lng, c.workerId, `${c.name}, ${clock(c.time)}`, `<b>${esc(c.name)}</b><br>Last check-in at ${clock(c.time)}: ${esc(c.event)}, ${esc(c.result)}`, true));
+  if (pts.length && !fitted){ map.fitBounds(pts, {padding:[40,40], maxZoom:15}); fitted = true; }
+  $('#mapNote').textContent = pts.length ? 'Rings are job sites. Dots are workers: solid is live, faded is their last check-in.' : 'Job sites and workers appear here once there are jobs or check-ins today.';
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
+  const a = t.dataset.act;
+  if (a==='refresh') refresh();
+  if (a==='signout'){ key = ''; data = null; fitted = false; store.set('ppm-key',''); show('login'); }
+  if (a==='ts'){ tsFilter = t.dataset.f; document.querySelectorAll('[data-act=ts]').forEach(b => b.setAttribute('aria-pressed', b===t)); render(); }
+  if (a==='approve'){
+    const row = +t.dataset.row, rec = data.timesheet.find(x => x.row===row), val = t.dataset.v==='1';
+    t.disabled = true; t.textContent = 'Saving…';
+    try { await api('approve', {row, jobId:rec.jobId, approved:val}); rec.approved = val; notice(''); }
+    catch(err){ notice(`Couldn't save the approval. ${err.message}`); }
+    render();
+  }
+});
+$('#loginForm').addEventListener('submit', e => { e.preventDefault(); key = $('#key').value.trim(); if (!key) return show('login','Enter the manager key.'); $('#key').value = ''; refresh(); });
+$('#addJob').addEventListener('submit', async e => {
+  e.preventDefault(); const b = $('#jBtn'), msg = $('#addMsg');
+  b.disabled = true; b.textContent = 'Adding…';
+  try {
+    const r = await api('addJob', {workerId:$('#jWorker').value, title:$('#jTitle').value, client:$('#jClient').value, address:$('#jAddress').value});
+    msg.style.color = r.located ? 'var(--hk)' : 'var(--warn)';
+    msg.textContent = r.located ? 'Job added. The worker sees it after tapping Refresh in the app.' : 'Job added, but the address wasn\'t found on the map, so check-ins for it will be marked for review. You can correct the address in the Jobs tab.';
+    ['#jTitle','#jClient','#jAddress'].forEach(s => $(s).value = ''); fitted = false; await refresh();
+  } catch(err){ msg.style.color = 'var(--bad)'; msg.textContent = err.message; }
+  msg.hidden = false; b.disabled = false; b.textContent = 'Add job for today';
+});
+setInterval(() => { if (key && data && !document.hidden) refresh(); }, 60000);
+
+if (typeof CONFIG === 'undefined' || !CONFIG.API_URL || CONFIG.API_URL.startsWith('PASTE')) show('login', 'Not connected yet: paste your Apps Script web app URL into config.js first.');
+else if (key) refresh(); else show('login');
+})();
+</script>
+</body>
+</html>

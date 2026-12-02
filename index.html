@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C2733">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="P&amp;P Worker">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Porter &amp; Pail Worker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#EAEFEC;--surface:#fff;--surface-2:#F4F7F5;--ink:#1C2733;--muted:#5A6772;--line:#D3DCD7;
+  --drv:#1F6FB2;--drv-soft:#DCEAF6;--hk:#2B8A5E;--hk-soft:#DDF1E6;--warn:#B97C0C;--warn-soft:#FBF0D9;--bad:#B5383E;--bad-soft:#F8E1E2;
+  --display:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;--body:'Atkinson Hyperlegible',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#131A20;--surface:#1B242C;--surface-2:#212C35;--ink:#E4EBEF;--muted:#96A4AE;--line:#2E3B45;
+  --drv:#5CA3E2;--drv-soft:#1C3347;--hk:#52C08D;--hk-soft:#1A3A2C;--warn:#E3AD45;--warn-soft:#3A3020;--bad:#E1686D;--bad-soft:#40242A;
+}}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--drv);outline-offset:2px;border-radius:6px}
+h1,h2{font-family:var(--display);margin:0;letter-spacing:-.01em}
+.top{display:flex;align-items:center;gap:10px;padding:14px 16px;max-width:480px;margin:0 auto}
+.top h1{font-size:19px;font-weight:800;flex:1}
+main{max-width:480px;margin:0 auto;padding:0 12px 40px;display:grid;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:19px;margin-bottom:6px}
+.card p{margin:0 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.big{width:100%;padding:15px;font-size:17px;border-radius:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+label{display:block;font-weight:700;margin:12px 0 6px}
+select,input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:17px}
+.chip{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:1px 10px;white-space:nowrap}
+.chip.ok{background:var(--hk-soft);color:var(--hk)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.plain{background:var(--surface-2);color:var(--muted)}
+.result{border-radius:12px;padding:12px 14px;border:1px solid}
+.result b{display:block;font-family:var(--display);font-size:17px;margin-bottom:2px}
+.result.ok{background:var(--hk-soft);border-color:var(--hk)}.result.warn{background:var(--warn-soft);border-color:var(--warn)}.result.bad{background:var(--bad-soft);border-color:var(--bad)}
+.job-h{display:flex;gap:8px;align-items:flex-start}
+.job-h h2{flex:1}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list .m{flex:1;min-width:0}
+.banner{background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn);border-radius:12px;padding:10px 14px;font-size:14px}
+ul.plain{margin:8px 0 14px;padding-left:20px}ul.plain li{margin:6px 0}
+a{color:var(--drv)}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true"><circle cx="14" cy="18" r="11" fill="var(--drv)"/><circle cx="22" cy="18" r="11" fill="var(--hk)" opacity=".85"/></svg>
+  <h1>Porter &amp; Pail Worker</h1>
+  <span id="net" class="chip plain" hidden>Offline</span>
+</header>
+<main id="app" aria-live="polite"></main>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const RESULT = {
+  at_site:{label:'At site', cls:'ok'}, away:{label:'Away from site', cls:'bad'}, low_accuracy:{label:'Weak GPS', cls:'warn'},
+  no_gps:{label:'No GPS', cls:'warn'}, no_site:{label:'No site location', cls:'warn'}
+};
+const GEOFENCE_M = 150, MAX_ACCURACY_M = 150;
+const fmtDist = m => m==null ? '' : m<1000 ? `${Math.round(m)} m` : `${(m/1000).toFixed(1)} km`;
+const clock = d => new Date(d).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+const todayKey = () => new Date().toLocaleDateString('sv-SE');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function haversine(a,b,c,d){ const R=6371000,t=Math.PI/180; const x=Math.sin((c-a)*t/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin((d-b)*t/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+
+/* ---------- state ---------- */
+let session = store.get('ppw-session', null);   // {id,name,role,pin,consented}
+let queue = store.get('ppw-queue', []);         // check-ins waiting to be sent
+let jobs = [], jobsErr = null, loadingJobs = false;
+let busy = null, lastResult = null, gpsErr = null;
+let sharing = false, watchId = null, lastSentMs = 0, liveText = '';
+const logKey = () => 'ppw-log-' + todayKey();
+const log = () => store.get(logKey(), []);
+const addLog = r => { const l = log(); l.unshift(r); store.set(logKey(), l.slice(0, 50)); };
+
+/* ---------- API ---------- */
+class NetError extends Error {}
+async function api(action, data = {}){
+  let res;
+  try {
+    // text/plain avoids a CORS preflight, which Apps Script does not answer
+    res = await fetch(CONFIG.API_URL, {method:'POST', body: JSON.stringify(Object.assign({action}, data))});
+  } catch(e){ throw new NetError('No connection'); }
+  let json; try { json = await res.json(); } catch(e){ throw new Error('The server sent an unexpected reply. Check the web app URL and deployment access.'); }
+  if (!json.ok) throw new Error(json.error || 'Request failed.');
+  return json;
+}
+const auth = () => ({workerId: session.id, pin: session.pin});
+
+/* ---------- GPS ---------- */
+function locate(){
+  return new Promise((res, rej) => {
+    if (!window.isSecureContext || !('geolocation' in navigator)) return rej({code:0, message:'This browser can\'t share location. Open the app over HTTPS in Chrome or Safari.'});
+    navigator.geolocation.getCurrentPosition(res, rej, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+  });
+}
+function gpsMessage(e){
+  if (e.code===1) return 'Location is blocked. Allow location for this app in your phone settings, then tap again.';
+  if (e.code===2) return 'Your phone couldn\'t get a GPS position. Move near a window or outdoors and tap again.';
+  if (e.code===3) return 'Finding your position took too long. Tap again.';
+  return e.message || 'Location isn\'t available on this device.';
+}
+
+/* ---------- screens ---------- */
+function render(){
+  $('#net').hidden = navigator.onLine;
+  if (typeof CONFIG === 'undefined' || !CONFIG.API_URL || CONFIG.API_URL.startsWith('PASTE')) return renderSetup();
+  if (!session) return renderLogin();
+  if (!session.consented) return renderConsent();
+  renderHome();
+}
+function renderSetup(){
+  $('#app').innerHTML = `<div class="card"><h2>Connect the app to your Google Sheet</h2>
+    <p>Open <b>config.js</b> and paste your Apps Script web app URL into <b>API_URL</b>. The setup guide explains where to find it.</p></div>`;
+}
+let roster = null, rosterErr = null;
+async function renderLogin(msg){
+  $('#app').innerHTML = `<div class="card"><h2>Sign in</h2><p class="muted small">Pick your name and enter the PIN your manager gave you.</p>
+    <label for="who">Name</label><select id="who"><option value="">${roster ? 'Choose your name' : 'Loading names…'}</option>${(roster||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join('')}</select>
+    <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+    ${msg || rosterErr ? `<p class="small" style="color:var(--bad);margin:10px 0 0">${esc(msg || rosterErr)}</p>` : ''}
+    <button class="btn primary big" style="margin-top:14px" data-act="login">Sign in</button></div>`;
+  if (!roster && !rosterErr){
+    try { roster = (await api('roster')).workers; } catch(e){ rosterErr = e instanceof NetError ? 'No connection. Connect to the internet to sign in.' : e.message; }
+    if (!session) renderLogin(msg);
+  }
+}
+function renderConsent(){
+  $('#app').innerHTML = `<div class="card"><h2>Before you share your location</h2>
+    <p>Porter &amp; Pail uses your phone's GPS to confirm you reached each job and to count your paid hours.</p>
+    <ul class="plain">
+      <li>Your position is recorded once when you tap Arrived or Finished.</li>
+      <li>Live location is sent only while you turn on live sharing during a shift. You can turn it off at any time.</li>
+      <li>Only dispatch managers see it. GPS records are deleted after 90 days. Your hours stay on your timesheet for payroll.</li>
+    </ul>
+    <button class="btn primary big" data-act="consent" ${busy?'disabled':''}>${busy==='consent'?'Saving…':'I agree'}</button>
+    <button class="btn big" style="margin-top:8px" data-act="logout">Not now, sign out</button>
+    ${gpsErr ? `<p class="small" style="color:var(--bad)">${esc(gpsErr.msg)}</p>` : ''}</div>`;
+}
+function renderHome(){
+  const s = session;
+  let html = `<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><h2 style="margin:0">Hi, ${esc(s.name.split(' ')[0])}</h2><div class="muted small">${esc(s.role)}</div></div>
+    <button class="btn" data-act="refresh" ${loadingJobs?'disabled':''}>${loadingJobs?'Loading…':'Refresh'}</button><button class="btn" data-act="logout">Sign out</button></div>`;
+  if (queue.length) html += `<div class="banner">${queue.length} check-in${queue.length>1?'s are':' is'} saved on this phone and will be sent when you're back online. <button class="btn" data-act="flush" style="margin-left:6px">Send now</button></div>`;
+  if (gpsErr){
+    const canNoGps = gpsErr.kind==='arrived' || gpsErr.kind==='finished';
+    html += `<div class="result bad"><b>Location not found</b>${esc(gpsErr.msg)}${canNoGps?`<div style="margin-top:10px"><button class="btn" data-act="nogps" data-job="${esc(gpsErr.jobId)}" data-ev="${gpsErr.kind}">Check in without GPS</button></div>`:''}</div>`;
+  } else if (lastResult) html += resultBox(lastResult);
+
+  if (jobsErr) html += `<div class="card"><h2>Couldn't load today's jobs</h2><p class="muted">${esc(jobsErr)}</p></div>`;
+  else if (!jobs.length) html += `<div class="card"><h2>${loadingJobs?'Loading today\'s jobs…':'No jobs today'}</h2>${loadingJobs?'':'<p class="muted">When dispatch adds a job for you, it shows up here. Tap Refresh to check again.</p>'}</div>`;
+  jobs.forEach(j => {
+    const st = j.status==='Done' ? '<span class="chip plain">Done</span>' : j.status==='Working' ? '<span class="chip ok">Working</span>' : '<span class="chip warn">Assigned</span>';
+    const map = j.lat!=null ? `https://www.google.com/maps/search/?api=1&query=${j.lat},${j.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.address||'')}`;
+    html += `<div class="card"><div class="job-h"><h2>${esc(j.title)}</h2>${st}</div>
+      <p class="muted" style="margin:0">${esc(j.client)}${j.client?', ':''}<a href="${map}" target="_blank" rel="noopener">${esc(j.address || 'Open map')}</a></p>
+      ${j.status!=='Done' ? `<div class="row2">
+        <button class="btn primary big" data-act="checkin" data-ev="arrived" data-job="${esc(j.id)}" ${j.status!=='Assigned'||busy?'disabled':''}>${busy===j.id+'arrived'?'Finding you…':'Arrived'}</button>
+        <button class="btn primary big" data-act="checkin" data-ev="finished" data-job="${esc(j.id)}" ${j.status!=='Working'||busy?'disabled':''}>${busy===j.id+'finished'?'Finding you…':'Finished'}</button>
+      </div>` : ''}</div>`;
+  });
+  html += `<div class="card"><div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;flex:1">Live location</h2>
+      <button class="btn ${sharing?'':'primary'}" data-act="share">${sharing?'Stop sharing':'Start sharing'}</button></div>
+      <p class="muted small" id="liveText" style="margin:8px 0 0">${esc(liveText || (sharing?'Waiting for the first GPS fix…':'Off. Dispatch only sees your check-ins.'))}</p>
+      <p class="muted small" style="margin:6px 0 0">Keep the app open while sharing. Phones pause location when the app is in the background.</p></div>`;
+  const l = log();
+  html += `<div class="card"><h2>My check-ins today</h2><ul class="list">${l.length ? l.map(r=>`<li><div class="m"><b>${r.event==='arrived'?'Arrived':'Finished'}, ${esc(r.jobTitle)}</b><div class="muted small">${clock(r.clientTime)}${r.distanceM!=null?`, ${fmtDist(r.distanceM)} from site`:''}${r.hours!=null?`, ${r.hours} h`:''}${r.pending?', waiting to send':''}</div></div><span class="chip ${RESULT[r.result].cls}">${RESULT[r.result].label}</span></li>`).join('') : '<li class="muted">Your check-ins will show here.</li>'}</ul></div>`;
+  $('#app').innerHTML = html;
+}
+function resultBox(r){
+  const res = RESULT[r.result];
+  const body = r.result==='at_site' ? `You're at the site, ${fmtDist(r.distanceM)} from the job address.`
+    : r.result==='away' ? `You're ${fmtDist(r.distanceM)} from the job address. Dispatch will review this check-in.`
+    : r.result==='low_accuracy' ? `Your GPS signal is weak (±${fmtDist(r.accuracy)}). Dispatch will review this check-in.`
+    : r.result==='no_site' ? 'This job has no map location yet, so dispatch will review this check-in.'
+    : 'Checked in without GPS. Dispatch will review this check-in.';
+  const hrs = r.hours!=null ? `<div style="margin-top:4px"><b style="display:inline;font-size:15px">${r.hours} h</b> recorded on your timesheet${r.pay!=null?`, NT$${r.pay.toLocaleString()}`:''}.</div>` : '';
+  const sent = r.pending ? 'Saved on this phone. It will be sent when you\'re back online.' : 'Sent to dispatch.';
+  return `<div class="result ${res.cls}"><b>${r.event==='arrived'?'Arrived':'Finished'} at ${clock(r.clientTime)}</b>${body}${hrs}<div class="muted small" style="margin-top:4px">${sent}</div></div>`;
+}
+
+/* ---------- actions ---------- */
+async function loadJobs(){
+  loadingJobs = true; jobsErr = null; render();
+  try { jobs = (await api('jobs', auth())).jobs; store.set('ppw-jobs-'+todayKey(), jobs); }
+  catch(e){
+    const cached = store.get('ppw-jobs-'+todayKey(), null);
+    if (e instanceof NetError && cached){ jobs = cached; } else jobsErr = e instanceof NetError ? 'No connection. Connect to the internet and tap Refresh.' : e.message;
+  }
+  loadingJobs = false; render();
+}
+async function doCheckin(jobId, event, noGps){
+  const j = jobs.find(x => x.id===jobId); if (!j) return;
+  busy = jobId+event; gpsErr = null; render();
+  const p = {uid: uid(), jobId, event, clientTime: new Date().toISOString()};
+  if (!noGps){
+    try { const c = (await locate()).coords; Object.assign(p, {lat:+c.latitude.toFixed(6), lng:+c.longitude.toFixed(6), accuracy:Math.round(c.accuracy)}); }
+    catch(e){ busy = null; gpsErr = {kind:event, jobId, msg:gpsMessage(e)}; return render(); }
+  }
+  // local estimate, replaced by the server's answer when online
+  let r = {event, jobTitle:j.title, clientTime:p.clientTime, accuracy:p.accuracy};
+  if (p.lat==null) r.result = 'no_gps';
+  else if (j.lat==null) r.result = 'no_site';
+  else { r.distanceM = Math.round(haversine(p.lat,p.lng,j.lat,j.lng)); r.result = p.accuracy>MAX_ACCURACY_M ? 'low_accuracy' : r.distanceM<=GEOFENCE_M ? 'at_site' : 'away'; }
+  try {
+    const s = await api('checkin', Object.assign(auth(), p));
+    if (!s.duplicate) Object.assign(r, {result:s.result, distanceM:s.distanceM, hours:s.hours, pay:s.pay});
+  } catch(e){
+    if (e instanceof NetError){ queue.push(Object.assign({jobTitle:j.title}, p)); store.set('ppw-queue', queue); r.pending = true; }
+    else { busy = null; gpsErr = {kind:'server', msg:e.message}; return render(); }
+  }
+  j.status = event==='arrived' ? 'Working' : 'Done';
+  store.set('ppw-jobs-'+todayKey(), jobs);
+  addLog(r); lastResult = r; busy = null; render();
+}
+let flushing = false;
+async function flush(){
+  if (flushing || !queue.length || !session) return; flushing = true;
+  while (queue.length){
+    const item = queue[0];
+    try { await api('checkin', Object.assign(auth(), item)); }
+    catch(e){ if (e instanceof NetError) break; /* server refused: drop it so the queue can move */ }
+    queue.shift(); store.set('ppw-queue', queue);
+    const l = log(); l.forEach(x => { if (x.clientTime===item.clientTime) delete x.pending; }); store.set(logKey(), l);
+  }
+  flushing = false; render();
+}
+function startShare(){
+  if (!window.isSecureContext || !('geolocation' in navigator)){ liveText = 'This browser can\'t share location.'; return render(); }
+  sharing = true; lastSentMs = 0; liveText = '';
+  watchId = navigator.geolocation.watchPosition(async pos => {
+    const now = Date.now(); if (now - lastSentMs < CONFIG.LIVE_EVERY_SECONDS*1000) return; lastSentMs = now;
+    const c = pos.coords;
+    try { await api('location', Object.assign(auth(), {lat:+c.latitude.toFixed(6), lng:+c.longitude.toFixed(6), accuracy:Math.round(c.accuracy)}));
+      liveText = `On. Sent at ${clock(now)}, accurate to ±${fmtDist(c.accuracy)}. Updates every ${CONFIG.LIVE_EVERY_SECONDS} seconds.`; }
+    catch(e){ liveText = `On, but the last update didn't send (${e.message}). Trying again next time.`; }
+    const el = $('#liveText'); if (el) el.textContent = liveText;
+  }, e => { stopShare(); liveText = gpsMessage(e); render(); }, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
+  render();
+}
+function stopShare(){
+  if (watchId!=null) navigator.geolocation.clearWatch(watchId);
+  if (sharing && session) api('location', Object.assign(auth(), {active:false})).catch(()=>{});
+  sharing = false; watchId = null; liveText = '';
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
+  const a = t.dataset.act;
+  if (a==='login'){
+    const id = $('#who').value, pin = $('#pin').value.trim();
+    if (!id || !pin) return renderLogin('Choose your name and enter your PIN.');
+    t.disabled = true; t.textContent = 'Signing in…';
+    try { const r = await api('login', {workerId:id, pin}); session = Object.assign({pin, consented:r.consented}, r.worker); store.set('ppw-session', session); render(); if (session.consented) loadJobs(); }
+    catch(err){ renderLogin(err instanceof NetError ? 'No connection. Connect to the internet to sign in.' : err.message); }
+  }
+  if (a==='consent'){
+    busy = 'consent'; gpsErr = null; render();
+    try { await api('consent', Object.assign(auth(), {device: navigator.userAgent})); session.consented = true; store.set('ppw-session', session); busy = null; render(); loadJobs(); }
+    catch(err){ busy = null; gpsErr = {msg: err instanceof NetError ? 'No connection. Connect to the internet and tap I agree again.' : err.message}; render(); }
+  }
+  if (a==='logout'){ stopShare(); session = null; jobs = []; lastResult = null; gpsErr = null; store.set('ppw-session', null); render(); }
+  if (a==='refresh'){ lastResult = null; gpsErr = null; flush(); loadJobs(); }
+  if (a==='flush') flush();
+  if (a==='checkin') doCheckin(t.dataset.job, t.dataset.ev, false);
+  if (a==='nogps') doCheckin(t.dataset.job, t.dataset.ev, true);
+  if (a==='share') sharing ? (stopShare(), render()) : startShare();
+});
+addEventListener('online', () => { render(); flush(); });
+addEventListener('offline', render);
+setInterval(flush, 30000);
+
+if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+if (session && session.consented){ loadJobs(); flush(); }
+})();
+</script>
+</body>
+</html>
